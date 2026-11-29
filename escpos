@@ -5,33 +5,36 @@ help() {
         "Usage: PRINTER=/dev/usb/lp1 ${0##*/} [OPTIONS] COMMAND [ARGS...]" \
         '' \
         'Commands:' \
-        '  print [text ...]     Print arguments joined by spaces, or read stdin.' \
-        '  raw [bytes ...]      Send bytes verbatim, or read stdin.' \
-        '  command TOKEN...     Translate control tokens (ESC, GS, etc.) to bytes.' \
-        '  feed LINES           Feed 0-255 lines.' \
-        '  font FONT            Select character font 0, 1, or 2.' \
+        '  print [text ...]         Print arguments joined by spaces, or read stdin.' \
+        '  raw [bytes ...]          Send bytes verbatim, or read stdin.' \
+        '  command TOKEN...         Translate control tokens (ESC, GS, etc.) to bytes.' \
+        '  feed LINES               Feed 0-255 lines.' \
+        '  font FONT                Select character font 0, 1, or 2.' \
+        '  codepage NUMBER          Select a TM-T88V character table (ESC t).' \
+        '                           Supported: 0-5, 11-21, 26, 30-53, 255 (space page).' \
+        '                           2=CP850, 16=Windows-1252, 19=CP858 (includes euro).' \
         '  fontsize WIDTH [HEIGHT]  Set character width and height to 1-8x.' \
-        '  linespacing [UNITS]  Set line spacing in motion units; no value restores the default.' \
-        '  speed SPEED          Select print speed: 0=printer default, 1-14.' \
-        '  smooth 0|1           Disable or enable character smoothing (4x+ characters).' \
-        '  emphasize 0|1        Disable or enable emphasized printing.' \
-        '  italic 0|1           Disable or enable italic printing (model-dependent).' \
-        '  reverse 0|1          Disable or enable white/black reverse printing.' \
-        '  underline 0|1|2      Disable, single, or double underline.' \
-        '  align ALIGN          Set text alignment: left, center, or right.' \
-        '  barcode DATA         Print a Code 39 barcode with text below.' \
-        '  qrcode DATA          Print a Model 2 QR code (size 6, error correction L).' \
-        '  cut [LINES]          Feed before a full cut (default: 6 lines).' \
-        '  init                 Initialize the printer (ESC @).' \
-        '  status               Print the printer status report on paper.' \
-        '  help                 Show this help.' \
+        '  linespacing [UNITS]      Set line spacing in motion units; no value restores the default.' \
+        '  speed SPEED              Select print speed: 0=printer default, 1-14.' \
+        '  smooth 0|1               Disable or enable character smoothing (4x+ characters).' \
+        '  emphasize 0|1            Disable or enable emphasized printing.' \
+        '  italic 0|1               Disable or enable italic printing (model-dependent).' \
+        '  reverse 0|1              Disable or enable white/black reverse printing.' \
+        '  underline 0|1|2          Disable, single, or double underline.' \
+        '  align ALIGN              Set text alignment: left, center, or right.' \
+        '  barcode DATA             Print a Code 39 barcode with text below.' \
+        '  qrcode DATA              Print a Model 2 QR code (size 6, error correction L).' \
+        '  cut [LINES]              Feed before a full cut (default: 6 lines).' \
+        '  init                     Initialize the printer (ESC @).' \
+        '  status                   Print the printer status report on paper.' \
+        '  help                     Show this help.' \
         '' \
         'Global options (can appear before or after the command):' \
         '  --init,        -i        Initialize before the command.' \
         '  --feed-before, -b LINES  Feed before the command.' \
         '  --align ALIGN            Set alignment before the command.' \
         '  --emphasize 0|1          Set emphasized printing before the command.' \
-        '  --fontsize SIZE         Set character width and height to SIZE x.' \
+        '  --fontsize SIZE          Set character width and height to SIZE x.' \
         '  --smooth 0|1             Set character smoothing before the command.' \
         '  --italic 0|1             Set italic printing before the command.' \
         '  --underline 0|1|2        Set underline mode before the command.' \
@@ -65,6 +68,16 @@ validate_font() {
     case $1 in
         0|1|2) printf -v font_byte '\\%03o' "$1" ;;
         *) fail 'font: value must be 0, 1, or 2' ;;
+    esac
+}
+
+validate_codepage() {
+    local codepage=$1
+    case $codepage in
+        [0-5]|1[1-9]|2[016]|3[0-9]|4[0-9]|5[0-3]|255)
+            printf -v codepage_byte '\\%03o' "$codepage"
+            ;;
+        *) fail 'codepage: unsupported TM-T88V table; use 0-5, 11-21, 26, 30-53, or 255' ;;
     esac
 }
 
@@ -176,6 +189,12 @@ font_command() {
     (($# == 1)) || usage
     validate_font "$1"
     raw escaped "\\033M${font_byte}"
+}
+
+codepage_command() {
+    (($# == 1)) || usage
+    validate_codepage "$1"
+    raw escaped "\\033t${codepage_byte}"
 }
 
 fontsize_command() {
@@ -361,6 +380,7 @@ run_queue() {
                 command) command_command "${queued_arguments[@]:start:length}" ;;
                 feed)   feed_command "${queued_arguments[@]:start:length}" ;;
                 font)   font_command "${queued_arguments[@]:start:length}" ;;
+                codepage) codepage_command "${queued_arguments[@]:start:length}" ;;
                 fontsize) fontsize_command "${queued_arguments[@]:start:length}" ;;
                 smooth) smooth_command "${queued_arguments[@]:start:length}" ;;
                 linespacing) line_spacing_command "${queued_arguments[@]:start:length}" ;;
@@ -478,6 +498,7 @@ main() {
         command)  enqueue_command 4 command "${command_args[@]}" ;;
         feed)     enqueue_command 4 feed "${command_args[@]}" ;;
         font)     enqueue_command 4 font "${command_args[@]}" ;;
+        codepage) enqueue_command 4 codepage "${command_args[@]}" ;;
         fontsize) enqueue_command 4 fontsize "${command_args[@]}" ;;
         smooth)   enqueue_command 4 smooth "${command_args[@]}" ;;
         linespacing) enqueue_command 4 linespacing "${command_args[@]}" ;;

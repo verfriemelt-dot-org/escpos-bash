@@ -89,7 +89,76 @@ Run the byte-output tests with:
 bash tests/run.sh
 ```
 
+## Character code pages (TM-T88V)
+
+Select a character table by its ESC/POS number:
+
+```bash
+./escpos init
+./escpos codepage 19
+printf 'ß ä ö ü Ä Ö Ü « » €\n' | iconv -f UTF-8 -t CP858 | ./escpos print
+```
+
+CP850 (2), Windows-1252 (16), and CP858 (19) support German umlauts,
+`ß`, `«`, and `»`. CP858 and Windows-1252 also support `€`.
+The command only selects the printer's table; it does not convert input.
+Convert UTF-8 text with `iconv` to the matching encoding before printing.
+Select the table after `init` or `--init`, which resets the selection.
+
+Supported table numbers (see Epson's [ESC t reference](https://download4.epson.biz/sec_pubs/pos/reference_en/escpos/esc_lt.html)):
+
+| Number | Character table |
+| --- | --- |
+| 0 | PC437 (USA, Standard Europe) |
+| 1 | Katakana |
+| 2 | PC850 (Multilingual) |
+| 3 | PC860 (Portuguese) |
+| 4 | PC863 (Canadian French) |
+| 5 | PC865 (Nordic) |
+| 11 | PC851 |
+| 12 | PC853 |
+| 13 | PC857 |
+| 14 | PC737 |
+| 15 | ISO-8859-7 |
+| 16 | Windows-1252 |
+| 17 | PC866 |
+| 18 | PC852 |
+| 19 | PC858 |
+| 20 | Thai Character Code 42 |
+| 21 | Thai Character Code 11 |
+| 26 | Thai Character Code 18 |
+| 30 | TCVN-3 (Vietnamese I) |
+| 31 | TCVN-3 (Vietnamese II) |
+| 32 | PC720 |
+| 33 | PC775 |
+| 34 | PC855 |
+| 35 | PC861 |
+| 36 | PC862 |
+| 37 | PC864 |
+| 38 | PC869 |
+| 39 | ISO-8859-2 |
+| 40 | ISO-8859-15 |
+| 41 | PC1098 |
+| 42 | PC1118 |
+| 43 | PC1119 |
+| 44 | PC1125 |
+| 45 | Windows-1250 |
+| 46 | Windows-1251 |
+| 47 | Windows-1253 |
+| 48 | Windows-1254 |
+| 49 | Windows-1255 |
+| 50 | Windows-1256 |
+| 51 | Windows-1257 |
+| 52 | Windows-1258 |
+| 53 | RK1048 |
+| 255 | Space page (blank extended-character glyphs) |
+
+South Asia models support 0-5, 11-21, 26, and 30-53. Other models also
+support page 255. Page 255 leaves the
+extended-character area (bytes 0x80-0xFF) blank; it is not suitable for umlauts.
+
 ## Links:
 
  * https://download4.epson.biz/sec_pubs/pos/reference_en/escpos/commands.html
  * https://download4.epson.biz/sec_pubs/pos/reference_en/escpos/tmt88v.html
+ * https://download4.epson.biz/sec_pubs/pos/reference_en/escpos/esc_lt.html
