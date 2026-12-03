@@ -330,7 +330,7 @@ status_command() {
         "${flag[(errors >> 2) & 1]}" "${flag[(errors >> 3) & 1]}" \
         "${flag[(errors >> 5) & 1]}" "${flag[(errors >> 6) & 1]}"
     printf 'Paper near end: %s\nPaper out: %s\n' "${sensor[(paper >> 2) & 3]}" "${sensor[(paper >> 5) & 3]}"
-    printf 'Status bytes (1-4): 0x%02X 0x%02X 0x%02X 0x%02X\n' "${status[@]}"
+    printf 'Raw Status bytes: 0x%02X 0x%02X 0x%02X 0x%02X\n' "${status[@]}"
 }
 
 test_command() {
