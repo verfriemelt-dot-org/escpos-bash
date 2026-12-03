@@ -26,7 +26,8 @@ help() {
         '  qrcode DATA              Print a Model 2 QR code (size 6, error correction L).' \
         '  cut [LINES]              Feed before a full cut (default: 6 lines).' \
         '  init                     Initialize the printer (ESC @).' \
-        '  status                   Print the printer status report on paper.' \
+        '  status                   Report printer state, offline causes, errors, and paper sensors.' \
+        '  test                     Print the test report (the TM-T88V resets afterward).' \
         '  help                     Show this help.' \
         '' \
         'Global options (can appear before or after the command):' \
@@ -176,7 +177,12 @@ validate_qrcode_data() {
 }
 
 open_printer() {
-    exec {printer_fd}>"$printer"
+    if [[ $1 == status ]]; then
+        [[ -e $printer ]] || fail "status: printer not found: $printer"
+        exec {printer_fd}<>"$printer"
+    else
+        exec {printer_fd}>"$printer"
+    fi
 }
 
 feed_command() {
@@ -300,6 +306,35 @@ init_command() {
 
 status_command() {
     (($# == 0)) || usage
+    local LC_ALL=C query reply byte state=online drawer=low feed=released
+    local -a status=() flag=(no yes) sensor=(no unknown unknown yes)
+    for query in 1 2 3 4; do
+        raw escaped "\\020\\004\\00$query"
+        IFS= read -r -d '' -n 1 -t 2 -u "$printer_fd" reply ||
+            fail "status: no reply from printer for query $query"
+        printf -v byte '%d' "'$reply"
+        (( (byte & 0x93) == 0x12 )) || fail "status: invalid printer reply for query $query"
+        status[query]=$byte
+    done
+
+    local printer_state=${status[1]} offline=${status[2]} errors=${status[3]} paper=${status[4]}
+    ((printer_state & 0x04)) && drawer=high
+    ((printer_state & 0x08)) && state=offline
+    ((printer_state & 0x40)) && feed=pressed
+    printf '%s\nDrawer pin 3: %s\nWaiting for online recovery: %s\nFeed button: %s\n' \
+        "$state" "$drawer" "${flag[(printer_state >> 5) & 1]}" "$feed"
+    printf 'Cover open: %s\nManual paper feed: %s\nStopped for paper end: %s\nError present: %s\n' \
+        "${flag[(offline >> 2) & 1]}" "${flag[(offline >> 3) & 1]}" \
+        "${flag[(offline >> 5) & 1]}" "${flag[(offline >> 6) & 1]}"
+    printf 'Recoverable error: %s\nCutter error: %s\nUnrecoverable error: %s\nAutomatically recoverable error: %s\n' \
+        "${flag[(errors >> 2) & 1]}" "${flag[(errors >> 3) & 1]}" \
+        "${flag[(errors >> 5) & 1]}" "${flag[(errors >> 6) & 1]}"
+    printf 'Paper near end: %s\nPaper out: %s\n' "${sensor[(paper >> 2) & 3]}" "${sensor[(paper >> 5) & 3]}"
+    printf 'Status bytes (1-4): 0x%02X 0x%02X 0x%02X 0x%02X\n' "${status[@]}"
+}
+
+test_command() {
+    (($# == 0)) || usage
     raw escaped '\033@\035(A\002\000\001\002'
 }
 
@@ -395,6 +430,7 @@ run_queue() {
                 cut)    cut_command "${queued_arguments[@]:start:length}" ;;
                 init)   init_command "${queued_arguments[@]:start:length}" ;;
                 status) status_command "${queued_arguments[@]:start:length}" ;;
+                test)   test_command "${queued_arguments[@]:start:length}" ;;
             esac
         done
     done
@@ -513,10 +549,11 @@ main() {
         cut)      enqueue_command 4 cut "${command_args[@]}" ;;
         init)     enqueue_command 4 init "${command_args[@]}" ;;
         status)   enqueue_command 4 status "${command_args[@]}" ;;
+        test)     enqueue_command 4 test "${command_args[@]}" ;;
         *)       usage ;;
     esac
 
-    open_printer
+    open_printer "$command"
     run_queue
 }
 
